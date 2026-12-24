@@ -1,0 +1,12 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 📋 Xem Kanban Board
+    url: https://github.com/phan-the-vinh/tms-requirements/projects/1
+    about: Xem trạng thái các yêu cầu trên Kanban board (6 cột)
+  - name: 🔗 Xem Traceability Matrix
+    url: https://github.com/phan-the-vinh/tms-requirements/wiki/Traceability
+    about: Xem ma trận traceability NEED → FEAT → UC → SUPL
+  - name: 💬 Câu hỏi về quy trình RE
+    url: https://github.com/phan-the-vinh/tms-requirements/discussions
+    about: Đặt câu hỏi về quy trình Quản lý Yêu cầu (RM) trong GitHub Discussions
+

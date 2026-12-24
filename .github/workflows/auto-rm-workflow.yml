@@ -1,0 +1,79 @@
+name: RM Auto-Triage & PR Status Sync
+
+on:
+  issues:
+    types: [opened]
+  pull_request:
+    types: [closed]
+
+permissions:
+  issues: write
+  pull-requests: read
+
+jobs:
+  # 1. Tự động gán nhãn needs-analysis (trừ bug) & nhắc điền FEAT ID / AC khi mở issue mới
+  auto-triage-issue:
+    if: github.event_name == 'issues'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Auto-label & welcome checklist
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const issue = context.payload.issue;
+            const labels = (issue.labels || []).map(l => l.name);
+            const isBug = labels.includes('bug');
+
+            if (!isBug && !labels.includes('needs-analysis')) {
+              await github.rest.issues.addLabels({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: issue.number,
+                labels: ['needs-analysis']
+              });
+            }
+
+            if (labels.includes('use-case')) {
+              const body = issue.body || '';
+              const missing = [];
+              if (!/FEAT ID:\s*FEAT-\d+/i.test(body)) missing.push('`FEAT ID` (vd: `FEAT-01`)');
+              if (!/Given[\s\S]*When[\s\S]*Then/i.test(body)) missing.push('Acceptance Criteria dạng `Given-When-Then`');
+
+              const msg = missing.length > 0
+                ? `👋 Cảm ơn bạn đã tạo UC mới!\n\n⚠️ **Cảnh báo tự động (RM Bot):** Issue này hiện còn thiếu: ${missing.join(', ')}.\nVui lòng bổ sung đầy đủ trước khi chuyển sang cột **Specified**.`
+                : `✅ **RM Bot:** Issue UC đã có đủ \`FEAT ID\` và Acceptance Criteria sơ bộ. Đã gắn nhãn \`needs-analysis\` để BA review.`;
+
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: issue.number,
+                body: msg
+              });
+            }
+
+  # 2. Tự động gắn nhãn in-review & comment đồng bộ khi PR liên kết được merge (Mục 5.5.2)
+  sync-status-on-pr-merge:
+    if: github.event_name == 'pull_request' && github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+    steps:
+      - name: Update linked issues on PR merge
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const pr = context.payload.pull_request;
+            const body = pr.body || '';
+            const regex = /(?:close|closes|closed|fix|fixes|fixed|resolve|resolves|resolved|refs?)\s+#(\d+)/gi;
+            const issueNumbers = new Set();
+            let match;
+            while ((match = regex.exec(body)) !== null) {
+              issueNumbers.add(parseInt(match[1], 10));
+            }
+
+            for (const issueNumber of issueNumbers) {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: issueNumber,
+                body: `🔄 **RM Auto-Sync:** PR #${pr.number} (\`${pr.title}\`) đã được merge vào \`${pr.base.ref}\`. Issue sẵn sàng chuyển sang **In Review** để QA kiểm thử theo Acceptance Criteria.`
+              });
+            }

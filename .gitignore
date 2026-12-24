@@ -1,0 +1,5 @@
+# Bỏ qua tài liệu giáo trình gốc và file tạm
+chapter05.pdf
+*.tmp
+.DS_Store
+Thumbs.db
